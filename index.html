@@ -1,0 +1,617 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Urna Eletrônica</title>
+<style>
+  :root{--caixa:#d9d6cf;--tela:#eef0e4;--tinta:#1d2a1f;--tecla:#26262a}
+  *{box-sizing:border-box}
+  body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;background:#8a8f86;font-family:Verdana,Geneva,sans-serif;padding:16px}
+  .urna{display:grid;grid-template-columns:1.5fr 1fr;gap:18px;background:var(--caixa);padding:20px;border-radius:14px;box-shadow:0 10px 30px rgba(0,0,0,.35);width:min(900px,100%)}
+  @media(max-width:700px){.urna{grid-template-columns:1fr}}
+  .tela{background:var(--tela);border:4px solid #333;border-radius:6px;min-height:380px;padding:18px;color:var(--tinta);display:flex;flex-direction:column}
+  .tela h2{margin:0 0 10px;font-size:14px;font-weight:bold}
+  .digitos{display:flex;gap:8px;margin:8px 0 14px;flex-wrap:wrap}
+  .digito{width:40px;height:50px;border:2px solid var(--tinta);display:flex;align-items:center;justify-content:center;font-size:28px;font-weight:bold}
+  .digito.vez{background:#fff}
+  .info{flex:1;font-size:15px;line-height:1.7}
+  .info b{font-size:18px}
+  .foto{width:96px;height:120px;border:2px solid var(--tinta);background:#cfd4bf;display:flex;align-items:center;justify-content:center;font-size:44px;float:right;margin-left:10px;overflow:hidden}
+  .foto img{width:100%;height:100%;object-fit:cover}
+  .rodape{border-top:2px solid var(--tinta);padding-top:8px;font-size:12px;margin-top:10px}
+  .grande{font-size:96px;font-weight:bold;text-align:center;margin:auto}
+  .pisca{animation:p 1s steps(1) infinite}@keyframes p{50%{opacity:.25}}
+  @media(prefers-reduced-motion:reduce){.pisca{animation:none}}
+  .teclado{display:flex;flex-direction:column;gap:10px}
+  .grade{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+  button{font:inherit;cursor:pointer;border:0;border-radius:6px}
+  button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid #1a5fd0;outline-offset:2px}
+  .num{background:var(--tecla);color:#fff;font-size:24px;height:54px}
+  .num:active,.acao:active{transform:translateY(2px)}
+  .zero{grid-column:2}
+  .acoes{display:grid;grid-template-columns:1fr 1fr 1.3fr;gap:8px}
+  .acao{height:58px;font-size:12px;font-weight:bold}
+  .branco{background:#fff;color:#222;border:2px solid #999}
+  .corrige{background:#e8742c;color:#fff}
+  .confirma{background:#2f9e44;color:#fff}
+  .mesario{margin-top:auto;font-size:12px;background:none;color:#444;text-decoration:underline;padding:4px}
+  dialog{border:0;border-radius:10px;padding:22px;width:min(680px,94vw);max-height:92vh;overflow:auto;font-family:inherit}
+  dialog::backdrop{background:rgba(0,0,0,.5)}
+  table{width:100%;border-collapse:collapse;margin:6px 0}
+  td,th{padding:6px;border-bottom:1px solid #ccc;text-align:left;font-size:14px}
+  td:last-child,th:last-child{text-align:right}
+  .linha{display:flex;gap:8px;margin-top:12px;flex-wrap:wrap}
+  input,select{font:inherit;padding:8px;width:100%;border:1px solid #999;border-radius:6px;background:#fff}
+  input[type=checkbox]{width:auto}
+  label{display:block;font-size:13px;margin:10px 0 3px}
+  .btn{padding:9px 14px;background:#26262a;color:#fff}
+  .btn:disabled,.mini:disabled{opacity:.4;cursor:not-allowed}
+  .perigo{background:#b3261e}
+  .cinza{background:#555}
+  .qtd{width:90px;text-align:right}
+  .mini{padding:4px 8px;background:#b3261e;color:#fff;font-size:12px}
+  .abas{display:flex;gap:6px;margin-bottom:12px;flex-wrap:wrap}
+  .aba{padding:8px 12px;background:#e6e4de;color:#222}
+  .aba.on{background:#26262a;color:#fff}
+  h4{margin:14px 0 4px}
+  .aviso{font-size:13px;color:#6b4e00;background:#fff4d6;padding:8px;border-radius:6px}
+  #msg{color:#1a5fd0;font-size:13px;min-height:18px;margin:8px 0 0}
+  .preview{display:none;width:80px;height:100px;object-fit:cover;margin-top:6px;border:1px solid #999}
+  .mini-foto{width:30px;height:38px;object-fit:cover;vertical-align:middle;margin-right:6px;border:1px solid #999;background:#cfd4bf}
+  .bu{background:#fffef5;border:1px dashed #666;padding:12px;font:13px/1.5 "Courier New",monospace;white-space:pre-wrap;margin:10px 0}
+  .cand{margin:10px 0}.nome{font-size:14px;margin-bottom:3px}
+  .trilho{height:16px;background:#e3e3dc;border-radius:8px;overflow:hidden}
+  .barra{height:100%;background:#2f9e44}
+  .prog{background:#1a5fd0}
+  .num2{font-size:13px;text-align:right;margin-top:2px}
+  .resultado{margin-top:12px;padding:12px;background:#e7f5ea;border:2px solid #2f9e44;border-radius:8px;font-size:16px}
+</style>
+</head>
+<body>
+
+<main class="urna">
+  <section class="tela" id="tela" aria-live="polite"></section>
+  <section class="teclado">
+    <div class="grade" id="grade"></div>
+    <div class="acoes">
+      <button class="acao branco" id="bBranco">BRANCO</button>
+      <button class="acao corrige" id="bCorrige">CORRIGE</button>
+      <button class="acao confirma" id="bConfirma">CONFIRMA</button>
+    </div>
+    <button class="mesario" id="bMesario">Área do administrador (professor)</button>
+  </section>
+</main>
+
+<dialog id="painel"><div id="conteudoPainel"></div></dialog>
+
+<script>
+/* ============================================================
+   1) CONFIGURAÇÃO
+   ============================================================ */
+const TITULO          = "Eleição Escolar";
+const SENHA           = "1234";   // senha do administrador (professor)
+const VOTOS_POR_SECAO = 5;        // na apuração: quantos votos formam uma "seção"
+const SEGUNDO_TURNO   = true;     // vale só para cargo "com vice": precisa de mais de 50% dos válidos
+
+/* Dados iniciais: iguais ao boletim (BU) da imagem. O professor pode mudar tudo na Área do administrador. */
+const CARGOS_PADRAO = [
+  { id: "c1", nome: "Deputado Federal", digitos: 4, vagas: 1, temVice: false },
+  { id: "c2", nome: "Senador",          digitos: 3, vagas: 1, temVice: false },
+  { id: "c3", nome: "Presidente",       digitos: 2, vagas: 1, temVice: false },
+  { id: "c4", nome: "Vice Presidente",  digitos: 2, vagas: 1, temVice: false }
+];
+// cada candidato é ["número", "nome"]  (partido e foto o professor coloca depois, na aba Candidatos)
+const montar = (cargoId, itens) => itens.map(([numero, nome], i) =>
+  ({ id: cargoId + "_" + i, cargoId, numero, nome, partido: "", vice: "", foto: "" }));
+const CANDS_PADRAO = [
+  ...montar("c1", [["1414","Davi do Carmo"],["5656","Luccas Martins"],["3030","Maria Luisa"],["4545","Julia Silva"],["2323","Bernardo Nogueira"]]),
+  ...montar("c2", [["141","João Gabriel"],["505","Derick dos Santos"],["303","Helena Rocha"],["454","Maria Eduarda"],["323","Benjamim Santos"]]),
+  ...montar("c3", [["56","Lorenzo Cruz"],["14","Lorenzo Monteiro"],["22","Murilo Lima"],["45","Lorena Correia"],["30","Manuela Fernandes"]]),
+  ...montar("c4", [["57","Osvaldo Emanuel"],["15","Lucas Gabriel"],["23","Nicollas Pontes"],["46","Valentina Amaral"],["31","Valentina Passos"]])
+];
+// votos de cada candidato (mais brancos e nulos), como no boletim
+const VOTOS_PADRAO = {
+  c1: { "1414": 10, "5656": 11, "3030": 8,  "4545": 14, "2323": 9,  branco: 0, nulo: 3 },
+  c2: { "141": 10,  "505": 5,   "303": 11,  "454": 12,  "323": 14,  branco: 0, nulo: 3 },
+  c3: { "56": 8,    "14": 6,    "22": 15,   "45": 10,   "30": 15,   branco: 0, nulo: 1 },
+  c4: { "57": 6,    "15": 5,    "23": 18,   "46": 14,   "31": 12,   branco: 0, nulo: 0 }
+};
+
+/* ============================================================
+   2) MEMÓRIA (salva no navegador)
+   ============================================================ */
+function ler(chave, padrao){
+  try { const v = JSON.parse(localStorage.getItem(chave)); return v === null ? padrao : v; }
+  catch(e){ return padrao; }
+}
+function gravar(chave, valor){
+  try { localStorage.setItem(chave, JSON.stringify(valor)); return true; }
+  catch(e){ return false; }
+}
+const copia = o => JSON.parse(JSON.stringify(o));
+let cargos = ler("urna2_cargos", copia(CARGOS_PADRAO));
+let cands  = ler("urna2_cands",  copia(CANDS_PADRAO));
+let votos  = ler("urna2_votos",  copia(VOTOS_PADRAO)); // votos[idDoCargo] = { "1010": 3, branco: 1, nulo: 0 }
+let status = ler("urna2_status", "aberta");  // "aberta" ou "encerrada"
+
+const vc = id => votos[id] || (votos[id] = { branco: 0, nulo: 0 });
+const totalCargo = id => Object.values(vc(id)).reduce((a, b) => a + b, 0);
+const totalGeral = () => cargos.reduce((s, c) => s + totalCargo(c.id), 0);
+const esc = s => String(s == null ? "" : s).replace(/[&<>"]/g, ch => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[ch]));
+const pct = (n, t) => t ? (n / t * 100).toFixed(1).replace(".", ",") + "%" : "0,0%";
+const achar = (cargoId, numero) => cands.find(c => c.cargoId === cargoId && c.numero === numero);
+const fotoHtml = c => c && c.foto ? `<img src="${c.foto}" alt="">` : "👤";
+
+/* ============================================================
+   3) SOM
+   ============================================================ */
+function bip(freq = 700, ms = 90){
+  try{
+    const ctx = new (window.AudioContext || window.webkitAudioContext)();
+    const o = ctx.createOscillator(), g = ctx.createGain();
+    o.frequency.value = freq; g.gain.value = 0.08;
+    o.connect(g); g.connect(ctx.destination);
+    o.start(); setTimeout(() => { o.stop(); ctx.close(); }, ms);
+  }catch(e){}
+}
+
+/* ============================================================
+   4) VOTAÇÃO — o eleitor vota em um cargo de cada vez
+   ============================================================ */
+let ci = 0;              // posição do cargo atual (0 = primeiro cargo)
+let digitos = "";        // o que o eleitor digitou
+let modoBranco = false;
+let finalizado = false;
+let cedula = [];         // escolhas do eleitor (só vira voto no final)
+const tela = document.getElementById("tela");
+
+function reiniciarEleitor(){ ci = 0; digitos = ""; modoBranco = false; finalizado = false; cedula = []; desenhar(); }
+
+function desenhar(){
+  if (!cargos.length){
+    tela.innerHTML = '<div class="info"><b>Nenhum cargo cadastrado.</b><br>O administrador precisa cadastrar os cargos.</div>';
+    return;
+  }
+  if (status !== "aberta"){
+    tela.innerHTML = '<div class="grande" style="font-size:34px">VOTAÇÃO ENCERRADA</div><div class="rodape">Aguarde a apuração.</div>';
+    return;
+  }
+  if (finalizado){
+    tela.innerHTML = '<div class="grande pisca">FIM</div><div class="rodape">VOTOU</div>';
+    return;
+  }
+  const cg = cargos[ci];
+  if (modoBranco){
+    tela.innerHTML = `<h2>${esc(TITULO)}</h2><div>Seu voto para <b>${esc(cg.nome)}</b></div>
+      <div class="info"><b>VOTO EM BRANCO</b></div>
+      <div class="rodape">Aperte CONFIRMA para confirmar ou CORRIGE para voltar.</div>`;
+    return;
+  }
+  let caixas = "";
+  for (let i = 0; i < cg.digitos; i++){
+    caixas += `<div class="digito${i === digitos.length ? " vez" : ""}">${digitos[i] || ""}</div>`;
+  }
+  let info = "", rodape = "Digite o número do seu candidato.";
+  if (digitos.length === cg.digitos){
+    const c = achar(cg.id, digitos);
+    if (c){
+      info = `<div class="foto">${fotoHtml(c)}</div>Nome: <b>${esc(c.nome)}</b>${c.partido ? "<br>Partido: " + esc(c.partido) : ""}`
+           + (cg.temVice && c.vice ? `<br>Vice: <b>${esc(c.vice)}</b>` : "");
+      rodape = "Aperte CONFIRMA para votar ou CORRIGE para refazer.";
+    } else {
+      info = "<b>NÚMERO ERRADO</b><br>VOTO NULO";
+      rodape = "Aperte CONFIRMA para anular ou CORRIGE para refazer.";
+    }
+  }
+  tela.innerHTML = `<h2>${esc(TITULO)} · cargo ${ci + 1} de ${cargos.length}</h2>
+    <div>Seu voto para <b>${esc(cg.nome)}</b></div>
+    <div class="digitos">${caixas}</div>
+    <div class="info">${info}</div><div class="rodape">${rodape}</div>`;
+}
+
+function apertarNumero(n){
+  if (!cargos.length || status !== "aberta" || finalizado || modoBranco || digitos.length >= cargos[ci].digitos) return;
+  digitos += n; bip(); desenhar();
+}
+function branco(){
+  if (!cargos.length || status !== "aberta" || finalizado || digitos.length > 0) return;
+  modoBranco = true; bip(); desenhar();
+}
+function corrige(){
+  if (finalizado) return;
+  digitos = ""; modoBranco = false; bip(500); desenhar();
+}
+function confirma(){
+  if (!cargos.length || status !== "aberta" || finalizado) return;
+  const cg = cargos[ci];
+  if (modoBranco) cedula[ci] = "branco";
+  else if (digitos.length === cg.digitos) cedula[ci] = achar(cg.id, digitos) ? digitos : "nulo";
+  else return;
+
+  digitos = ""; modoBranco = false; ci++;
+  if (ci < cargos.length){ bip(); desenhar(); return; }   // próximo cargo
+
+  // terminou todos os cargos: agora sim registra os votos
+  cargos.forEach((c, i) => { const v = vc(c.id); v[cedula[i]] = (v[cedula[i]] || 0) + 1; });
+  gravar("urna2_votos", votos);
+  bip(900, 600); finalizado = true; desenhar();
+  setTimeout(reiniciarEleitor, 2500);
+}
+
+const grade = document.getElementById("grade");
+["1","2","3","4","5","6","7","8","9","0"].forEach(n => {
+  const b = document.createElement("button");
+  b.className = "num" + (n === "0" ? " zero" : "");
+  b.textContent = n; b.onclick = () => apertarNumero(n);
+  grade.appendChild(b);
+});
+document.getElementById("bBranco").onclick   = branco;
+document.getElementById("bCorrige").onclick  = corrige;
+document.getElementById("bConfirma").onclick = confirma;
+document.addEventListener("keydown", e => {
+  if (document.getElementById("painel").open) return;
+  if (/^[0-9]$/.test(e.key)) apertarNumero(e.key);
+  else if (e.key === "Enter"){ e.preventDefault(); confirma(); }
+  else if (e.key === "Backspace" || e.key === "Escape") corrige();
+  else if (e.key.toLowerCase() === "b") branco();
+});
+
+/* ============================================================
+   5) ÁREA DO ADMINISTRADOR
+   ============================================================ */
+const painel = document.getElementById("painel");
+const conteudo = document.getElementById("conteudoPainel");
+const val = id => document.getElementById(id).value;
+const msg = t => { document.getElementById("msg").textContent = t; };
+let timerApuracao = null;
+let fotoAtual = "";
+
+painel.addEventListener("close", () => { clearInterval(timerApuracao); reiniciarEleitor(); });
+
+document.getElementById("bMesario").onclick = () => {
+  conteudo.innerHTML = `<h3 style="margin-top:0">Área do administrador</h3>
+    <label for="senha">Digite a senha do administrador:</label>
+    <input id="senha" type="password" autocomplete="off">
+    <p id="msg" style="color:#b3261e"></p>
+    <div class="linha"><button class="btn" id="entrar">Entrar</button>
+    <button class="btn" id="fechar" style="background:#777">Fechar</button></div>`;
+  painel.showModal();
+  document.getElementById("fechar").onclick = () => painel.close();
+  const entrar = () => { if (val("senha") === SENHA) abaResumo(); else msg("Senha incorreta."); };
+  document.getElementById("entrar").onclick = entrar;
+  document.getElementById("senha").onkeydown = e => { if (e.key === "Enter") entrar(); };
+};
+
+/* ---------- moldura com as abas ---------- */
+function shell(aba, html){
+  const abas = [["resumo","Resumo e votos"],["votos","Editar votos"],["cargos","Cargos"],["cands","Candidatos"]];
+  conteudo.innerHTML = `<h3 style="margin-top:0">Área do administrador</h3>
+    <div class="abas">${abas.map(([k, n]) => `<button class="aba${k === aba ? " on" : ""}" data-aba="${k}">${n}</button>`).join("")}
+      <button class="aba" id="xFechar" style="margin-left:auto">Fechar</button></div>
+    <div>${html}</div>`;
+  conteudo.querySelectorAll("[data-aba]").forEach(b => b.onclick = () =>
+    ({ resumo: abaResumo, votos: abaVotos, cargos: abaCargos, cands: abaCands })[b.dataset.aba]());
+  document.getElementById("xFechar").onclick = () => painel.close();
+}
+function salvarTudo(){
+  gravar("urna2_cargos", cargos); gravar("urna2_cands", cands);
+  gravar("urna2_votos", votos);   gravar("urna2_status", status);
+}
+
+/* ---------- aba: resumo (quantidade de votos + backup) ---------- */
+function abaResumo(aviso = ""){
+  clearInterval(timerApuracao);
+  const aberta = status === "aberta";
+  const eleitores = Math.max(0, ...cargos.map(c => totalCargo(c.id)));
+  const tabelas = cargos.map(cg => {
+    const v = vc(cg.id);
+    const l = cands.filter(c => c.cargoId === cg.id)
+      .map(c => `<tr><td>${esc(c.numero)} - ${esc(c.nome)}</td><td>${v[c.numero] || 0}</td></tr>`).join("");
+    return `<h4>${esc(cg.nome)}</h4><table>${l}<tr><td>Brancos</td><td>${v.branco}</td></tr><tr><td>Nulos</td><td>${v.nulo}</td></tr>
+      <tr><th>Total</th><th>${totalCargo(cg.id)}</th></tr></table>`;
+  }).join("");
+
+  shell("resumo", `<p>Situação: <b>${aberta ? "Votação aberta" : "Votação encerrada"}</b> · Eleitores que votaram: <b>${eleitores}</b></p>
+    ${tabelas}
+    <div class="linha">
+      <button class="btn" id="aEncerrar" ${aberta ? "" : "disabled"}>Encerrar votação</button>
+      <button class="btn" id="aApurar" ${aberta || totalGeral() === 0 ? "disabled" : ""}>Iniciar apuração</button>
+      <button class="btn" id="aReabrir" ${aberta ? "disabled" : ""}>Reabrir votação</button>
+      <button class="btn perigo" id="aZerar">Zerar (zerésima)</button>
+    </div>
+    <h4>Levar os dados para outro computador</h4>
+    <p class="aviso">O navegador guarda tudo só neste computador. Baixe o backup aqui e carregue no outro computador.</p>
+    <div class="linha">
+      <button class="btn" id="bkBaixar">Baixar backup</button>
+      <button class="btn" id="bkCarregar">Carregar backup</button>
+      <button class="btn perigo" id="bkPadrao">Restaurar dados iniciais</button>
+      <input id="bkFile" type="file" accept=".json,application/json" style="display:none">
+    </div>
+    <p id="msg">${esc(aviso)}</p>`);
+
+  document.getElementById("aEncerrar").onclick = () => {
+    status = "encerrada"; gravar("urna2_status", status); mostrarBU("BOLETIM DE URNA (BU)");
+  };
+  document.getElementById("aApurar").onclick = menuApuracao;
+  document.getElementById("aReabrir").onclick = () => { status = "aberta"; gravar("urna2_status", status); abaResumo(); };
+  document.getElementById("aZerar").onclick = () => {
+    const b = document.getElementById("aZerar");
+    if (b.dataset.certo){
+      votos = {}; status = "aberta"; gravar("urna2_votos", votos); gravar("urna2_status", status);
+      mostrarBU("ZERÉSIMA (todos os votos em zero)");
+    } else { b.dataset.certo = 1; b.textContent = "Clique de novo para confirmar"; }
+  };
+
+  // backup: baixa um arquivo com tudo (cargos, candidatos, fotos e votos)
+  document.getElementById("bkBaixar").onclick = () => {
+    const blob = new Blob([JSON.stringify({ cargos, cands, votos, status })], { type: "application/json" });
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob); a.download = "urna-backup.json"; a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+    msg("Backup baixado (urna-backup.json).");
+  };
+  document.getElementById("bkCarregar").onclick = () => document.getElementById("bkFile").click();
+  document.getElementById("bkFile").onchange = e => {
+    const f = e.target.files[0]; if (!f) return;
+    const r = new FileReader();
+    r.onload = () => {
+      try {
+        const d = JSON.parse(r.result);
+        if (!Array.isArray(d.cargos) || !Array.isArray(d.cands) || typeof d.votos !== "object") throw new Error("x");
+        cargos = d.cargos; cands = d.cands; votos = d.votos;
+        status = d.status === "encerrada" ? "encerrada" : "aberta";
+        salvarTudo(); abaResumo("Backup carregado!");
+      } catch(err){ msg("Arquivo inválido. Use um arquivo baixado por esta urna."); }
+    };
+    r.readAsText(f);
+  };
+  document.getElementById("bkPadrao").onclick = () => {
+    const b = document.getElementById("bkPadrao");
+    if (b.dataset.certo){
+      cargos = copia(CARGOS_PADRAO); cands = copia(CANDS_PADRAO); votos = copia(VOTOS_PADRAO); status = "aberta";
+      salvarTudo(); abaResumo("Dados iniciais restaurados.");
+    } else { b.dataset.certo = 1; b.textContent = "Apaga fotos e votos atuais. Clique de novo"; }
+  };
+}
+
+/* ---------- aba: editar votos ---------- */
+function abaVotos(aviso = ""){
+  const campo = (cg, chave, v) =>
+    `<input class="qtd" type="number" min="0" data-cargo="${cg.id}" data-chave="${esc(chave)}" value="${v}" aria-label="${esc(chave)}">`;
+  const blocos = cargos.map(cg => {
+    const v = vc(cg.id);
+    const l = cands.filter(c => c.cargoId === cg.id).map(c =>
+      `<tr><td>${esc(c.numero)} - ${esc(c.nome)}</td><td>${campo(cg, c.numero, v[c.numero] || 0)}</td></tr>`).join("");
+    return `<h4>${esc(cg.nome)} · total: <span id="tot-${cg.id}">${totalCargo(cg.id)}</span></h4>
+      <table>${l}<tr><td>Brancos</td><td>${campo(cg, "branco", v.branco)}</td></tr>
+      <tr><td>Nulos</td><td>${campo(cg, "nulo", v.nulo)}</td></tr></table>`;
+  }).join("");
+  shell("votos", `<p class="aviso">Digite a quantidade de votos de cada candidato e clique em "Salvar votos". O total de cada cargo aparece ao lado do nome.</p>
+    ${blocos}<div class="linha"><button class="btn" id="salvarVotos">Salvar votos</button></div><p id="msg">${esc(aviso)}</p>`);
+
+  const somar = () => cargos.forEach(cg => {
+    let s = 0;
+    conteudo.querySelectorAll(`.qtd[data-cargo="${cg.id}"]`).forEach(i => s += Math.max(0, parseInt(i.value, 10) || 0));
+    document.getElementById("tot-" + cg.id).textContent = s;
+  });
+  conteudo.querySelectorAll(".qtd").forEach(i => i.oninput = somar);
+  document.getElementById("salvarVotos").onclick = () => {
+    const novo = {};
+    cargos.forEach(cg => novo[cg.id] = { branco: 0, nulo: 0 });
+    conteudo.querySelectorAll(".qtd").forEach(i => {
+      novo[i.dataset.cargo][i.dataset.chave] = Math.max(0, parseInt(i.value, 10) || 0);
+    });
+    votos = novo; gravar("urna2_votos", votos); abaVotos("Votos salvos!");
+  };
+}
+
+/* ---------- aba: cargos (vagas) ---------- */
+function abaCargos(aviso = ""){
+  const lista = cargos.map(c => `<tr><td>${esc(c.nome)}${c.temVice ? " (com vice)" : ""}</td>
+      <td>${c.digitos} dígitos</td><td>${c.vagas} vaga(s)</td>
+      <td><button class="mini" data-del="${c.id}">Excluir</button></td></tr>`).join("");
+  shell("cargos", `<table>${lista || "<tr><td>Nenhum cargo.</td></tr>"}</table>
+    <h4>Novo cargo</h4>
+    <label for="cNome">Nome do cargo (ex.: Governador)</label><input id="cNome">
+    <label for="cDig">Quantidade de dígitos do número (1 a 6)</label><input id="cDig" type="number" min="1" max="6" value="2">
+    <label for="cVagas">Quantas vagas (quantos eleitos)</label><input id="cVagas" type="number" min="1" value="1">
+    <label><input id="cVice" type="checkbox"> Esse cargo tem vice (nome do vice junto do candidato)</label>
+    <div class="linha"><button class="btn" id="addCargo">Adicionar cargo</button></div>
+    <p id="msg">${esc(aviso)}</p>`);
+
+  conteudo.querySelectorAll("[data-del]").forEach(b => b.onclick = () => {
+    if (!b.dataset.certo){ b.dataset.certo = 1; b.textContent = "Confirmar? (apaga os votos dele)"; return; }
+    cargos = cargos.filter(c => c.id !== b.dataset.del);
+    cands = cands.filter(c => c.cargoId !== b.dataset.del);
+    delete votos[b.dataset.del];
+    salvarTudo(); abaCargos("Cargo excluído.");
+  });
+  document.getElementById("addCargo").onclick = () => {
+    const nome = val("cNome").trim(), dig = parseInt(val("cDig"), 10), vagas = parseInt(val("cVagas"), 10) || 1;
+    if (!nome || !(dig >= 1 && dig <= 6)) return msg("Preencha o nome e use de 1 a 6 dígitos.");
+    cargos.push({ id: "c" + Date.now(), nome, digitos: dig, vagas, temVice: document.getElementById("cVice").checked });
+    gravar("urna2_cargos", cargos); abaCargos("Cargo adicionado.");
+  };
+}
+
+/* ---------- aba: candidatos (alunos) ---------- */
+let editId = null;   // id do candidato que está sendo editado (ou null)
+function abaCands(aviso = ""){
+  const ed = cands.find(c => c.id === editId) || null;
+  if (!ed) editId = null;
+  fotoAtual = ed ? ed.foto : "";
+  const opcoes = cargos.map(c => `<option value="${c.id}"${ed && ed.cargoId === c.id ? " selected" : ""}>${esc(c.nome)} (${c.digitos} dígitos)</option>`).join("");
+  const lista = cargos.map(cg => {
+    const l = cands.filter(c => c.cargoId === cg.id).map(c => {
+      const extra = [c.partido, cg.temVice && c.vice ? "vice " + c.vice : ""].filter(Boolean).join(" · ");
+      return `<tr><td><img class="mini-foto" src="${c.foto || ""}" alt="">${esc(c.numero)} - ${esc(c.nome)}${extra ? ` <small>(${esc(extra)})</small>` : ""}</td>
+        <td><button class="mini cinza" data-ed="${c.id}">Editar</button> <button class="mini" data-del="${c.id}">Excluir</button></td></tr>`;
+    }).join("");
+    return `<h4>${esc(cg.nome)}</h4><table>${l || "<tr><td>Nenhum candidato.</td></tr>"}</table>`;
+  }).join("");
+
+  const form = !cargos.length ? `<p class="aviso">Cadastre um cargo primeiro, na aba "Cargos".</p>`
+    : `<h4>${ed ? "Editar candidato" : "Novo candidato (aluno)"}</h4>
+       <label for="kCargo">Vaga (cargo)</label><select id="kCargo" ${ed ? "disabled" : ""}>${opcoes}</select>
+       <label for="kNumero">Número do candidato</label><input id="kNumero" inputmode="numeric" autocomplete="off" value="${ed ? esc(ed.numero) : ""}">
+       <label for="kNome">Nome do aluno</label><input id="kNome" autocomplete="off" value="${ed ? esc(ed.nome) : ""}">
+       <label for="kPartido">Partido / chapa</label><input id="kPartido" autocomplete="off" value="${ed ? esc(ed.partido) : ""}">
+       <div id="boxVice"><label for="kVice">Nome do vice</label><input id="kVice" autocomplete="off" value="${ed ? esc(ed.vice) : ""}"></div>
+       <label for="kFoto">Foto do aluno ${ed ? "(escolha outra para trocar)" : ""}</label><input id="kFoto" type="file" accept="image/*">
+       <img id="prevFoto" class="preview" alt="Prévia da foto" ${fotoAtual ? `src="${fotoAtual}" style="display:block"` : ""}>
+       <div class="linha"><button class="btn" id="addCand">${ed ? "Salvar alterações" : "Adicionar candidato"}</button>
+       ${ed ? '<button class="btn" id="cancEd" style="background:#777">Cancelar</button>' : ""}</div>`;
+  shell("cands", `${form}<p id="msg">${esc(aviso)}</p>${lista}`);
+
+  conteudo.querySelectorAll("[data-ed]").forEach(b => b.onclick = () => { editId = b.dataset.ed; abaCands(); painel.scrollTop = 0; });
+  conteudo.querySelectorAll("[data-del]").forEach(b => b.onclick = () => {
+    if (!b.dataset.certo){ b.dataset.certo = 1; b.textContent = "Confirmar?"; return; }
+    const c = cands.find(x => x.id === b.dataset.del);
+    delete vc(c.cargoId)[c.numero];
+    cands = cands.filter(x => x.id !== c.id);
+    gravar("urna2_cands", cands); gravar("urna2_votos", votos); abaCands("Candidato excluído.");
+  });
+  if (!cargos.length) return;
+  if (ed) document.getElementById("cancEd").onclick = () => { editId = null; abaCands(); };
+
+  const atualizaVice = () => {
+    const cg = cargos.find(c => c.id === (ed ? ed.cargoId : val("kCargo")));
+    document.getElementById("boxVice").style.display = cg && cg.temVice ? "block" : "none";
+  };
+  document.getElementById("kCargo").onchange = atualizaVice; atualizaVice();
+
+  // foto: lê o arquivo, reduz o tamanho e guarda como texto
+  document.getElementById("kFoto").onchange = e => {
+    const f = e.target.files[0]; if (!f) return;
+    const r = new FileReader();
+    r.onload = () => {
+      const img = new Image();
+      img.onload = () => {
+        const fator = Math.min(1, 240 / Math.max(img.width, img.height));
+        const cv = document.createElement("canvas");
+        cv.width = Math.round(img.width * fator); cv.height = Math.round(img.height * fator);
+        cv.getContext("2d").drawImage(img, 0, 0, cv.width, cv.height);
+        fotoAtual = cv.toDataURL("image/jpeg", 0.8);
+        const p = document.getElementById("prevFoto"); p.src = fotoAtual; p.style.display = "block";
+      };
+      img.onerror = () => msg("Não consegui ler essa imagem. Tente outra.");
+      img.src = r.result;
+    };
+    r.readAsDataURL(f);
+  };
+
+  document.getElementById("addCand").onclick = () => {
+    const cg = cargos.find(c => c.id === (ed ? ed.cargoId : val("kCargo")));
+    const numero = val("kNumero").trim(), nome = val("kNome").trim();
+    if (!nome) return msg("Digite o nome do aluno.");
+    if (!/^\d+$/.test(numero) || numero.length !== cg.digitos) return msg(`O número de ${cg.nome} precisa ter ${cg.digitos} dígitos.`);
+    const outro = achar(cg.id, numero);
+    if (outro && (!ed || outro.id !== ed.id)) return msg("Esse número já existe nesse cargo.");
+    const dados = { numero, nome, partido: val("kPartido").trim(), vice: cg.temVice ? val("kVice").trim() : "", foto: fotoAtual };
+    if (ed){
+      const antigo = { ...ed };
+      Object.assign(ed, dados);
+      if (!gravar("urna2_cands", cands)){ Object.assign(ed, antigo); return msg("Sem espaço para salvar. Tente uma foto menor."); }
+      if (numero !== antigo.numero){                       // trocou o número: leva os votos junto
+        const v = vc(cg.id); v[numero] = v[antigo.numero] || 0; delete v[antigo.numero]; gravar("urna2_votos", votos);
+      }
+      editId = null; abaCands(nome + " atualizado(a).");
+    } else {
+      cands.push({ id: "a" + Date.now(), cargoId: cg.id, ...dados });
+      if (!gravar("urna2_cands", cands)){ cands.pop(); return msg("Sem espaço para salvar. Tente uma foto menor."); }
+      abaCands(nome + " adicionado(a).");
+    }
+  };
+}
+
+/* ---------- boletim de urna / zerésima ---------- */
+function textoBU(titulo){
+  const linha = (n, q) => n.padEnd(28, ".").slice(0, 28) + String(q).padStart(4);
+  const blocos = cargos.map(cg => {
+    const v = vc(cg.id);
+    return [cg.nome.toUpperCase(),
+      ...cands.filter(c => c.cargoId === cg.id).map(c => linha(c.numero + " " + c.nome, v[c.numero] || 0)),
+      linha("Brancos", v.branco), linha("Nulos", v.nulo), linha("TOTAL", totalCargo(cg.id))].join("\n");
+  }).join("\n\n");
+  let h = 0;
+  for (const ch of JSON.stringify(votos)) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
+  return [titulo, TITULO, "Seção: 0001   Emitido em: " + new Date().toLocaleString("pt-BR"),
+    "-".repeat(32), blocos, "-".repeat(32), "Código: " + h.toString(16).toUpperCase().padStart(8, "0")].join("\n");
+}
+function mostrarBU(titulo){
+  conteudo.innerHTML = `<h3 style="margin-top:0">${esc(titulo)}</h3><pre class="bu">${esc(textoBU(titulo))}</pre>
+    <div class="linha"><button class="btn" id="bVoltar">Voltar</button></div>`;
+  document.getElementById("bVoltar").onclick = abaResumo;
+}
+
+/* ---------- apuração: escolhe o cargo e totaliza seção por seção ---------- */
+function menuApuracao(){
+  conteudo.innerHTML = `<h3 style="margin-top:0">Apuração</h3><p>Escolha o cargo para totalizar:</p>
+    <div class="linha">${cargos.map(c => `<button class="btn" data-ap="${c.id}">${esc(c.nome)}</button>`).join("")}</div>
+    <div class="linha"><button class="btn" id="aVoltar" style="background:#777">Voltar</button></div>`;
+  conteudo.querySelectorAll("[data-ap]").forEach(b => b.onclick = () => apurar(cargos.find(c => c.id === b.dataset.ap)));
+  document.getElementById("aVoltar").onclick = abaResumo;
+}
+
+function apurar(cg){
+  const v = vc(cg.id), lista = [];
+  Object.keys(v).forEach(k => { for (let i = 0; i < v[k]; i++) lista.push(k); });
+  for (let i = lista.length - 1; i > 0; i--){                      // embaralha
+    const j = Math.floor(Math.random() * (i + 1)); [lista[i], lista[j]] = [lista[j], lista[i]];
+  }
+  const secoes = [];
+  for (let i = 0; i < lista.length; i += VOTOS_POR_SECAO) secoes.push(lista.slice(i, i + VOTOS_POR_SECAO));
+
+  const parcial = { branco: 0, nulo: 0 };
+  let feitas = 0;
+  desenharApuracao(cg, parcial, feitas, secoes.length, lista.length);
+  if (!secoes.length) return;
+  timerApuracao = setInterval(() => {
+    secoes[feitas].forEach(x => parcial[x] = (parcial[x] || 0) + 1);
+    feitas++;
+    desenharApuracao(cg, parcial, feitas, secoes.length, lista.length);
+    bip(600, 120);
+    if (feitas === secoes.length){ clearInterval(timerApuracao); bip(900, 500); }
+  }, 1500);
+}
+
+function desenharApuracao(cg, parcial, feitas, nSecoes, totalVotos){
+  const lista = cands.filter(c => c.cargoId === cg.id);
+  const n = c => parcial[c.numero] || 0;
+  const validos = lista.reduce((s, c) => s + n(c), 0);            // só votos em candidatos
+  const ordem = [...lista].sort((a, b) => n(b) - n(a));
+  const fim = feitas === nSecoes;
+
+  const barras = ordem.map(c => `<div class="cand">
+      <div class="nome"><img class="mini-foto" src="${c.foto || ""}" alt="">${esc(c.numero)} - ${esc(c.nome)}</div>
+      <div class="trilho"><div class="barra" style="width:${validos ? n(c) / validos * 100 : 0}%"></div></div>
+      <div class="num2">${n(c)} votos · ${pct(n(c), validos)}</div></div>`).join("");
+
+  let veredito = "";
+  if (fim){
+    const eleitos = ordem.slice(0, cg.vagas).filter(c => n(c) > 0);
+    const topo = ordem[0], seg = ordem[1];
+    const comVice = c => esc(c.nome) + (cg.temVice && c.vice ? " (vice " + esc(c.vice) + ")" : "");
+    if (!validos) veredito = "Nenhum voto válido. Ninguém foi eleito.";
+    else if (cg.vagas > 1) veredito = `<b>ELEITOS (${cg.nome}):</b> ${eleitos.map(c => esc(c.nome)).join(", ")}`;
+    else if (seg && n(topo) === n(seg)) veredito = `<b>EMPATE</b> entre ${esc(topo.nome)} e ${esc(seg.nome)}.`;
+    else if (cg.temVice && SEGUNDO_TURNO && seg && n(topo) / validos <= 0.5)
+      veredito = `<b>SEGUNDO TURNO</b> entre ${esc(topo.nome)} e ${esc(seg.nome)} (ninguém passou de 50% dos votos válidos).`;
+    else veredito = `<b>${comVice(topo)}</b> ELEITO(A) como ${esc(cg.nome)} com ${pct(n(topo), validos)} dos votos válidos.`;
+  }
+
+  conteudo.innerHTML = `<h3 style="margin-top:0">Totalização: ${esc(cg.nome)}</h3>
+    <p>Seções totalizadas: <b>${feitas} de ${nSecoes}</b> (${pct(feitas, nSecoes)})</p>
+    <div class="trilho"><div class="barra prog" style="width:${nSecoes ? feitas / nSecoes * 100 : 0}%"></div></div>
+    ${barras}
+    <p>Brancos: ${parcial.branco} &nbsp;·&nbsp; Nulos: ${parcial.nulo} &nbsp;·&nbsp; Votos apurados: ${validos + parcial.branco + parcial.nulo} de ${totalVotos}</p>
+    ${fim ? `<div class="resultado">${veredito}</div>` : ""}
+    <div class="linha"><button class="btn" id="pVoltar" style="background:#777">${fim ? "Voltar" : "Interromper"}</button></div>`;
+  document.getElementById("pVoltar").onclick = menuApuracao;
+}
+
+desenhar();
+</script>
+</body>
+</html>
